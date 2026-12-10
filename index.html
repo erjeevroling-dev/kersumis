@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EAB Kersumis</title>
+<meta name="claude:search" content="Een speelbaar Pong-spel als kerstuitnodiging: je beweegt de onderste paddle met muis, vinger of pijltjestoetsen tegen een computertegenstander. Zwart speelveld met lila paddles, een limoengroene bal en een grote oranje cirkel in het midden die limoen oplicht en de uitnodiging toont zolang de bal erdoorheen gaat. Lijkt op klassiek Pong of Breakout in poster-stijl.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: speels feest-poster. IDEA: de uitnodiging zelf is een pingpongtafel.
+   PICTURE: het speelveld uit het ontwerp, volledig scherm. COLOUR/TYPE: zwart, lila, limoen, oranje; DM Sans.
+   LAYOUT: één canvas in 3:4, gecentreerd, verder niets. */
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+body{display:grid;place-items:center}
+canvas{display:block;cursor:none}
+#win,#lose{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:rgba(0,0,0,.88);color:#D7FF1F;font:600 clamp(32px,7vw,56px)/1.05 "DM Sans",system-ui,sans-serif;text-align:center;padding:24px;cursor:pointer}
+#win.on,#lose.on{display:flex;animation:pop .25s ease-out}
+#win small,#lose small{font-size:18px;color:#9EA7FF}
+#lose{color:#FF5A00}
+.duo{display:grid;grid-template-columns:888fr 431fr;align-items:end;width:min(92vw,70vh,620px)}
+.duo img{width:100%;height:auto;transform-origin:50% 100%;animation:sway 1.6s ease-in-out infinite alternate}
+.duo img+img{margin-left:-12%;width:112%;animation-delay:-.8s}
+.duo-win{grid-template-columns:635fr 904fr;width:min(92vw,85vh,680px)}
+.duo-win img+img{margin-left:-8%;width:108%}
+@keyframes sway{from{transform:rotate(-4deg) translateX(-6px)}to{transform:rotate(4deg) translateX(6px)}}
+@keyframes pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#win.on,#lose.on,.duo img{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Pong-spel: EAB Kersumis, donderdag 17-12, Ping House of Pong Amsterdam"></canvas>
+<div id="win" role="dialog" aria-live="polite">
+  <!-- Zet de twee foto's naast deze pagina als Win-1.png en Win-2.png. Ontbreken ze, dan verschijnt alleen de tekst. -->
+  <div class="duo duo-win"><img src="Win-1.png" alt="" onerror="this.remove()"><img src="Win-2.png" alt="" onerror="this.remove()"></div>
+  <div>IT’S A CHRISTMAS<br>MIRACLE!</div>
+  <small>Tik of druk op spatie om opnieuw te spelen</small>
+</div>
+<div id="lose" role="dialog" aria-live="polite">
+  <!-- Zet de twee foto's naast deze pagina als Lau.png en Tiny.png. Ontbreken ze, dan verschijnt alleen de tekst. -->
+  <div class="duo"><img src="Lau.png" alt="" onerror="this.remove()"><img src="Tiny.png" alt="" onerror="this.remove()"></div>
+  <div>G*DVERDOMME<br>K*T KERSEMUS</div>
+  <small>Tik of druk op spatie om het nog eens te proberen</small>
+</div>
+<script>
+{
+const W=1500,H=2000;
+const C={bg:'#000',pad:'#9EA7FF',ball:'#D7FF1F',orange:'#FF5A00',lime:'#D7FF1F',white:'#fff',ink:'#000'};
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let scale=1;
+function resize(){
+  const vw=innerWidth,vh=innerHeight;
+  scale=Math.min(vw/W,vh/H);
+  const dpr=window.devicePixelRatio||1;
+  cv.style.width=W*scale+'px';cv.style.height=H*scale+'px';
+  cv.width=Math.round(W*scale*dpr);cv.height=Math.round(H*scale*dpr);
+  ctx.setTransform(scale*dpr,0,0,scale*dpr,0,0);
+}
+addEventListener('resize',resize);resize();
+
+const circ={x:750,y:1000,r:362};
+const top={x:750,y:115,w:330,h:86};          // CPU (rechthoek)
+const bot={x:739,y:1803,wTop:295,wBot:386,h:79}; // speler (trapezium)
+const ball={x:798,y:1692,r:48,vx:0,vy:0};
+let state='ready',speed=1300,score={me:0,cpu:0},glow=0,hold=0,flash=0,serveDir=-1,hits=0;
+const HOLD=0,FADE=.001;
+let target=bot.x,keys={};
+
+function resetBall(toPlayer){
+  state='ready';speed=1300;hits=0;
+  ball.vx=0;ball.vy=0;
+  if(toPlayer){ball.x=bot.x;ball.y=bot.y-ball.r-30;serveDir=-1}
+  else{ball.x=top.x;ball.y=top.y+top.h+ball.r+30;serveDir=1}
+}
+function launch(){
+  if(state!=='ready')return;
+  state='play';
+  const a=(Math.random()*.5-.25);
+  ball.vx=Math.sin(a)*speed;ball.vy=serveDir*Math.cos(a)*speed;
+}
+
+function toField(e){const r=cv.getBoundingClientRect();return (e.clientX-r.left)/scale}
+addEventListener('pointermove',e=>{target=toField(e)});
+const winEl=document.getElementById('win');
+const loseEl=document.getElementById('lose');
+function showWin(){state='win';glow=0;winEl.classList.add('on')}
+function showLose(){state='win';glow=0;loseEl.classList.add('on')}
+function closeWin(){winEl.classList.remove('on');loseEl.classList.remove('on');resetBall(true)}
+addEventListener('pointerdown',e=>{if(state==='win'){closeWin();return}target=toField(e);launch()});
+addEventListener('keydown',e=>{keys[e.key]=true;if(e.key===' '||e.key==='Enter'){e.preventDefault();if(state==='win')closeWin();else launch()}});
+addEventListener('keyup',e=>{keys[e.key]=false});
+
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+
+function update(dt){
+  if(state==='win')return;
+  // speler
+  if(keys.ArrowLeft||keys.a)target=bot.x-2600*dt;
+  if(keys.ArrowRight||keys.d)target=bot.x+2600*dt;
+  const half=bot.wBot/2;
+  target=clamp(target,half,W-half);
+  bot.x+=(target-bot.x)*Math.min(1,dt*60);
+  // CPU: volgt de bal met beperkte snelheid
+  const aim=state==='play'&&ball.vy<0?ball.x:W/2;
+  const cpuMax=820+hits*25;
+  top.x+=clamp(aim-top.x,-cpuMax*dt,cpuMax*dt);
+  top.x=clamp(top.x,top.w/2,W-top.w/2);
+
+  // cirkel licht op zolang de bal erin zit, blijft even na en dooft dan uit
+  if(state==='play'&&Math.hypot(ball.x-circ.x,ball.y-circ.y)<circ.r+ball.r*.3){glow=1;hold=HOLD}
+  else if(hold>0)hold-=dt;
+  else glow=Math.max(0,glow-dt/FADE);
+
+  if(state==='ready'){
+    if(serveDir<0){ball.x=bot.x;ball.y=bot.y-ball.r-30}
+    else{ball.x=top.x;ball.y=top.y+top.h+ball.r+30;if((flash-=dt)<-.9)launch()}
+    return;
+  }
+  ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;
+  if(ball.x<ball.r){ball.x=ball.r;ball.vx=Math.abs(ball.vx)}
+  if(ball.x>W-ball.r){ball.x=W-ball.r;ball.vx=-Math.abs(ball.vx)}
+
+  // speler-paddle
+  if(ball.vy>0&&ball.y+ball.r>=bot.y&&ball.y-ball.r<bot.y+bot.h){
+    const off=(ball.x-bot.x)/(bot.wBot/2+ball.r);
+    if(Math.abs(off)<=1){bounce(off,-1);ball.y=bot.y-ball.r}
+  }
+  // CPU-paddle
+  const tb=top.y+top.h;
+  if(ball.vy<0&&ball.y-ball.r<=tb&&ball.y+ball.r>top.y){
+    const off=(ball.x-top.x)/(top.w/2+ball.r);
+    if(Math.abs(off)<=1){bounce(off,1);ball.y=tb+ball.r}
+  }
+  // punten
+  if(ball.y-ball.r>H){score.cpu++;showLose()}
+  if(ball.y+ball.r<0){score.me++;showWin()}
+}
+function bounce(off,dir){
+  hits++;speed=Math.min(speed+70,2600);
+  const a=off*1.0;
+  ball.vx=Math.sin(a)*speed;ball.vy=dir*Math.cos(a)*speed;
+}
+
+const lines=[['DONdERDAG',803],['17 – 12',870],['PING hOUSE OF PONG',1003],['AMSTERdAM',1070],['EAb KERSUMIS',1203]];
+function draw(){
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);
+  // middencirkel
+  // oranje (255,90,0) -> limoen (215,255,31)
+  const m=(a,b)=>Math.round(a+(b-a)*glow);
+  ctx.fillStyle=`rgb(${m(255,215)},${m(90,255)},${m(0,31)})`;
+  ctx.beginPath();ctx.arc(circ.x,circ.y,circ.r,0,Math.PI*2);ctx.fill();
+  if(glow>0){
+    ctx.globalAlpha=glow;
+    ctx.fillStyle=C.ink;ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font='600 54px "DM Sans", system-ui, sans-serif';
+    for(const [t,y] of lines)ctx.fillText(t,750,y);
+    ctx.globalAlpha=1;
+  }
+  // paddles
+  ctx.fillStyle=C.pad;
+  ctx.fillRect(top.x-top.w/2,top.y,top.w,top.h);
+  ctx.beginPath();
+  ctx.moveTo(bot.x-bot.wTop/2,bot.y);ctx.lineTo(bot.x+bot.wTop/2,bot.y);
+  ctx.lineTo(bot.x+bot.wBot/2,bot.y+bot.h);ctx.lineTo(bot.x-bot.wBot/2,bot.y+bot.h);
+  ctx.closePath();ctx.fill();
+  // bal: wit boven de limoen cirkel, anders limoen
+  const inCirc=glow>.5&&Math.hypot(ball.x-circ.x,ball.y-circ.y)<circ.r;
+  ctx.fillStyle=inCirc?C.white:C.ball;
+  ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);ctx.fill();
+  // hint
+  if(state==='ready'&&serveDir<0){
+    ctx.textAlign='center';ctx.fillStyle='rgba(158,167,255,.8)';ctx.font='600 36px "DM Sans", system-ui, sans-serif';
+    ctx.fillText(matchMedia('(pointer:coarse)').matches?'Tik om op te slaan':'Klik of spatie om op te slaan',750,1950);
+  }
+}
+
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(.033,(now-last)/1000);last=now;
+  update(dt);draw();requestAnimationFrame(loop);
+}
+resetBall(true);
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
