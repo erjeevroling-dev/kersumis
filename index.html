@@ -35,13 +35,13 @@ canvas{display:block;cursor:none}
   <!-- Zet de twee foto's naast deze pagina als Win-1.png en Win-2.png. Ontbreken ze, dan verschijnt alleen de tekst. -->
   <div class="duo duo-win"><img src="Win-1.png" alt="" onerror="this.remove()"><img src="Win-2.png" alt="" onerror="this.remove()"></div>
   <div>IT’S A CHRISTMAS<br>MIRACLE!</div>
-  <small>Tik of druk op spatie om opnieuw te spelen</small>
+  <small>Nog een keer proberen</small>
 </div>
 <div id="lose" role="dialog" aria-live="polite">
   <!-- Zet de twee foto's naast deze pagina als Lau.png en Tiny.png. Ontbreken ze, dan verschijnt alleen de tekst. -->
   <div class="duo"><img src="Lau.png" alt="" onerror="this.remove()"><img src="Tiny.png" alt="" onerror="this.remove()"></div>
   <div>G*DVERDOMME<br>K*T KERSEMUS</div>
-  <small>Tik of druk op spatie om het nog eens te proberen</small>
+  <small>Nog een keer proberen</small>
 </div>
 <script>
 {
@@ -171,7 +171,7 @@ function draw(){
   // hint
   if(state==='ready'&&serveDir<0){
     ctx.textAlign='center';ctx.fillStyle='rgba(158,167,255,.8)';ctx.font='600 36px "DM Sans", system-ui, sans-serif';
-    ctx.fillText(matchMedia('(pointer:coarse)').matches?'Tik om op te slaan':'Klik of spatie om op te slaan',750,1950);
+    ctx.fillText(matchMedia('(pointer:coarse)').matches?'Tik om te beginnen':'Klik of spatie om te beginnen',750,1950);
   }
 }
 
