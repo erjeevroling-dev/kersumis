@@ -18,6 +18,7 @@ canvas{display:block;cursor:none}
 #win,#lose{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:rgba(0,0,0,.88);color:#D7FF1F;font:600 clamp(32px,7vw,56px)/1.05 "DM Sans",system-ui,sans-serif;text-align:center;padding:24px;cursor:pointer}
 #win.on,#lose.on{display:flex;animation:pop .25s ease-out}
 #win small,#lose small{font-size:18px;color:#9EA7FF}
+@media (pointer:coarse){#win small,#lose small{font-size:14px}}
 #lose{color:#FF5A00}
 .duo{display:grid;grid-template-columns:888fr 431fr;align-items:end;width:min(92vw,70vh,620px)}
 .duo img{width:100%;height:auto;transform-origin:50% 100%;animation:sway 1.6s ease-in-out infinite alternate}
@@ -170,7 +171,7 @@ function draw(){
   ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);ctx.fill();
   // hint
   if(state==='ready'&&serveDir<0){
-    ctx.textAlign='center';ctx.fillStyle='rgba(158,167,255,.8)';ctx.font='600 36px "DM Sans", system-ui, sans-serif';
+    ctx.textAlign='center';ctx.fillStyle='rgba(158,167,255,.8)';ctx.font='600 '+(matchMedia('(pointer:coarse)').matches?Math.round(14/scale):36)+'px "DM Sans", system-ui, sans-serif';
     ctx.fillText(matchMedia('(pointer:coarse)').matches?'Tik om te beginnen':'Klik of spatie om te beginnen',750,1950);
   }
 }
