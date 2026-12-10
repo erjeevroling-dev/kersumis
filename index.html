@@ -172,7 +172,7 @@ function draw(){
   // hint
   if(state==='ready'&&serveDir<0){
     ctx.textAlign='center';ctx.fillStyle='rgba(158,167,255,.8)';ctx.font='600 '+(matchMedia('(pointer:coarse)').matches?Math.round(14/scale):36)+'px "DM Sans", system-ui, sans-serif';
-    ctx.fillText(matchMedia('(pointer:coarse)').matches?'Tik om te beginnen':'Klik of spatie om te beginnen',750,1950);
+    ctx.fillText(matchMedia('(pointer:coarse)').matches?'Tik om te beginnen':'Klik of spatie om te beginnen',750,matchMedia('(pointer:coarse)').matches?1985:1950);
   }
 }
 
